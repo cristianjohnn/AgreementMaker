@@ -14,7 +14,9 @@ import { useNavigate } from 'react-router-dom';
 import { contractService } from '../services/contractService';
 import type { DeviceAgreementData, PCFields, DeviceFields } from '../types';
 import { PageHeader } from '../components/SharedUI';
-import ContractDocument from '../components/ContractDocument';
+import CompanyDeviceAgreementPrint from '../components/CompanyDeviceAgreementPrint';
+import { DEPARTMENTS } from '../constants/departments';
+import { buildContractPdfFilename, downloadContractPdf } from '../utils/pdfGenerator';
 
 // ---- Stable helper: create empty device objects ----
 function createEmptyDevice(): DeviceFields & { isIssued: boolean } {
@@ -115,6 +117,7 @@ export default function NewContractPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState<1 | 2>(1);
   const [submitting, setSubmitting] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const contractRef = useRef<HTMLDivElement>(null);
 
   const [data, setData] = useState<FormData>({
@@ -172,6 +175,18 @@ export default function NewContractPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleDownloadPdf = async () => {
+    if (!contractRef.current) return;
+    setDownloading(true);
+    try {
+      await downloadContractPdf(contractRef.current, buildContractPdfFilename(data));
+    } catch {
+      alert('Failed to generate PDF');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   return (
     <div className="page" id="new-contract-page" style={{ maxWidth: '900px', margin: '0 auto' }}>
       <PageHeader title="Create New Contract" subtitle="Fill out the form to generate the Company Device Agreement." />
@@ -199,7 +214,18 @@ export default function NewContractPage() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
               <FormInput label="Employee Name" value={data.employeeName} onChange={(v) => handleChange('employeeName', v)} placeholder="e.g. John Doe" />
               <FormInput label="Position" value={data.position} onChange={(v) => handleChange('position', v)} placeholder="e.g. Software Engineer" />
-              <FormInput label="Department" value={data.department} onChange={(v) => handleChange('department', v)} placeholder="e.g. IT" />
+              <div className="form-group">
+                <label>Department</label>
+                <select
+                  value={data.department}
+                  onChange={(e) => handleChange('department', e.target.value)}
+                >
+                  <option value="">Select Department</option>
+                  {DEPARTMENTS.map((dept) => (
+                    <option key={dept} value={dept}>{dept}</option>
+                  ))}
+                </select>
+              </div>
               <div className="form-group">
                 <label>Date Issued</label>
                 <input type="date" value={data.dateIssued} onChange={(e) => handleChange('dateIssued', e.target.value)} />
@@ -235,18 +261,25 @@ export default function NewContractPage() {
             <div style={{ display: 'flex', gap: '1rem' }}>
               <button className="btn btn--ghost" onClick={goToForm}>← Edit Form</button>
               <button
+                className="btn btn--primary"
+                onClick={handleDownloadPdf}
+                disabled={downloading}
+              >
+                {downloading ? 'Generating PDF...' : 'Download PDF'}
+              </button>
+              <button
                 className="btn btn--primary btn--lg"
                 onClick={handleSubmit}
                 disabled={submitting}
               >
-                {submitting ? 'Saving...' : '✨ Save & Generate'}
+                {submitting ? 'Saving...' : 'Save & Generate'}
               </button>
             </div>
           </div>
 
           {/* Contract preview — uses transform scale for visual fit only */}
           <div style={{ overflowX: 'auto' }}>
-            <ContractDocument ref={contractRef} data={data as DeviceAgreementData} />
+            <CompanyDeviceAgreementPrint ref={contractRef} data={data as DeviceAgreementData} />
           </div>
         </div>
       )}

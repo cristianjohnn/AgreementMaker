@@ -7,8 +7,8 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { contractService } from '../services/contractService';
 import type { DeviceAgreementData } from '../types';
 import { PageHeader } from '../components/SharedUI';
-import { downloadContractPdf } from '../utils/pdfGenerator';
-import ContractDocument from '../components/ContractDocument';
+import { buildContractPdfFilename, downloadContractPdf } from '../utils/pdfGenerator';
+import CompanyDeviceAgreementPrint from '../components/CompanyDeviceAgreementPrint';
 
 export default function ContractDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -41,9 +41,8 @@ export default function ContractDetailPage() {
     if (!data || !contractRef.current) return;
     setDownloading(true);
     try {
-      const safeName = (data.employeeName || 'Contract').replace(/[^a-z0-9]/gi, '_');
-      await downloadContractPdf(contractRef.current, `${safeName}_Device_Agreement.pdf`);
-    } catch (err) {
+      await downloadContractPdf(contractRef.current, buildContractPdfFilename(data));
+    } catch {
       alert('Failed to generate PDF');
     } finally {
       setDownloading(false);
@@ -69,14 +68,14 @@ export default function ContractDetailPage() {
             disabled={downloading}
             id="download-pdf-btn"
           >
-            {downloading ? 'Generating PDF...' : '📥 Download PDF'}
+            {downloading ? 'Generating PDF...' : 'Download PDF'}
           </button>
           <Link to="/contracts" className="btn btn--ghost">← Back to List</Link>
         </div>
       </PageHeader>
 
       <div style={{ overflowX: 'auto', marginTop: '1.5rem' }}>
-        <ContractDocument ref={contractRef} data={data} />
+        <CompanyDeviceAgreementPrint ref={contractRef} data={data} />
       </div>
     </div>
   );
